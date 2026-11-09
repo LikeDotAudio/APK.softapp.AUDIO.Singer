@@ -200,8 +200,10 @@ pub fn score_json(song: &Song) -> Value {
         "tempo": song.tempo,
         "beats": song.total_beats,
         "notes": song.notes.iter().map(|n| {
-            let word = song.syllables.get(n.syllable).and_then(|s| if n.held { None } else { s.word.clone() });
-            json!({"midi": n.midi, "start": n.start, "beats": n.beats, "word": word})
+            let syllable = song.syllables.get(n.syllable).filter(|_| !n.held);
+            let word = syllable.and_then(|s| s.word.clone());
+            let text = syllable.map_or("", |s| s.text.as_str());
+            json!({"midi": n.midi, "start": n.start, "beats": n.beats, "word": word, "text": text, "word_start": word.is_some()})
         }).collect::<Vec<_>>(),
         "chords": song.chords.iter().map(|c| json!({"start": c.start, "beats": c.beats, "degree": c.chord.degree})).collect::<Vec<_>>(),
     })
@@ -288,7 +290,7 @@ impl Singer {
             "filename": filename, "url": url, "lyric": text, "mood": mood.word(), "source": source,
             "seconds": (song.seconds() * 100.0).round() / 100.0, "sample_rate": render::SAMPLE_RATE,
             "engine": self.settings.engine, "score": score_json(&song),
-            "desktop": self.settings.desktop, "speaker": if to_speaker { self.settings.speaker.clone() } else { String::new() },
+            "desktop": self.settings.desktop, "karaoke": self.settings.karaoke, "speaker": if to_speaker { self.settings.speaker.clone() } else { String::new() },
             "render_ms": started.elapsed().as_millis() as u64, "at": now_s(),
         });
         self.recent.insert(0, json!({"lyric": text, "mood": mood.word(), "source": source, "url": url, "at": now_s(), "seconds": result["seconds"]}));
@@ -677,6 +679,8 @@ mod tests {
         let score = score_json(&song);
         let words: Vec<&str> = score["notes"].as_array().unwrap().iter().filter_map(|n| n["word"].as_str()).collect();
         assert_eq!(words, ["the", "oscilloscope", "failed"]);
+        let sung: String = score["notes"].as_array().unwrap().iter().map(|n| n["text"].as_str().unwrap()).collect();
+        assert_eq!(sung, "theoscilloscopefailed", "the ball's syllables spell the words");
         assert!(wav.len() > 44);
     }
 

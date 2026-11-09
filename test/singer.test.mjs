@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import {
   topics, groupFaders, faderText, isOff, singJob, dayJob, parseTune, readResult, songUrl, speakerOf, rollOf, Sender, SingerClient,
 } from '../js/singer.js';
+import '../js/karaoke.js';
+
+const { timeline, ballAt } = globalThis.APKKaraoke;
 
 const T = { protocols: { topic: ({ proto, path }) => ['APK.audio/System/Protocols', proto, ...path].join('/') } };
 const level = { key: 'voice_level', label: 'Level', group: 'Voice', min: 0, max: 100, step: 1, default: 85, unit: '%', help: 'The lead; 0 leaves only the band' };
@@ -134,4 +137,42 @@ test('the default timers are safe to call as methods, where a browser throws on 
   const c = new SingerClient(stubBus(), T);
   assert.notEqual(c.setTimer, setTimeout);
   assert.notEqual(c.clearTimer, clearTimeout);
+});
+
+const score = {
+  tempo: 120,
+  notes: [
+    { start: 4, beats: 1, text: 'hel', word_start: true },
+    { start: 5, beats: 1, text: 'lo', word_start: false },
+    { start: 6, beats: 2, text: 'world', word_start: true },
+    { start: 8, beats: 2, text: '', word_start: false },
+  ],
+};
+
+test('the sing-along timeline is in seconds and a held note draws nothing', () => {
+  const steps = timeline(score);
+  assert.deepEqual(steps.map((s) => s.text), ['hel', 'lo', 'world']);
+  assert.deepEqual(steps.map((s) => s.at), [2, 2.5, 3]);
+  assert.equal(steps[2].wordStart, true);
+  assert.deepEqual(timeline(null), []);
+  assert.equal(ballAt([], 1), null);
+});
+
+test('the ball lands on each syllable as it is sung and is highest between them', () => {
+  const steps = timeline(score);
+  const on = ballAt(steps, 2.5);
+  assert.deepEqual([on.index, on.hop, on.height], [1, 0, 0], 'on "lo" exactly when it starts');
+  const mid = ballAt(steps, 2.75);
+  assert.equal(mid.index, 1);
+  assert.equal(mid.height, 1, 'the top of the hop is halfway');
+  assert.ok(ballAt(steps, 2.95).height < mid.height, 'and it comes down to land');
+});
+
+test('the ball comes in before the first word and rests on the last', () => {
+  const steps = timeline(score);
+  assert.equal(ballAt(steps, 0).index, -1);
+  assert.equal(ballAt(steps, 0).hop, 0, 'it waits through the intro');
+  assert.equal(ballAt(steps, 2 - 0.3).index, -1);
+  assert.ok(ballAt(steps, 2 - 0.3).height > 0.9, 'hopping in');
+  assert.deepEqual(ballAt(steps, 99), { index: 2, hop: 0, height: 0 });
 });

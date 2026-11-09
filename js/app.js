@@ -16,6 +16,9 @@ let client = null;
 let drawnTable = '';
 const inputs = new Map();
 let held = null;       // the fader under the hand: the bus does not move it
+let singAlongOn = true;
+let singAlong = null;  // the bouncing ball following the player
+let lastScore = null;
 
 function state(text, tone) {
   const el = $('job-state');
@@ -111,6 +114,11 @@ function takeDetail(doc) {
   drawEngines(doc.engines || [], at.harmony_engine);
   $('enabled').checked = at.enabled !== false;
   $('desktop').checked = at.desktop !== false;
+  $('karaoke').checked = at.karaoke !== false;
+  if (singAlongOn !== (at.karaoke !== false)) {
+    singAlongOn = at.karaoke !== false;
+    drawSingAlong();
+  }
   if (at.speaker) addSpeaker(at.speaker);
   $('speaker').value = at.speaker || '';
   const d = doc.day || {};
@@ -156,6 +164,14 @@ function drawRoll(score) {
   }
 }
 
+/* The ball follows the player, so it goes wherever the player goes. */
+function drawSingAlong() {
+  if (singAlong) { singAlong.destroy(); singAlong = null; }
+  if (singAlongOn && lastScore && window.APKKaraoke) {
+    singAlong = window.APKKaraoke.mount($('sing-along'), $('player'), lastScore);
+  }
+}
+
 function takeSong(result) {
   $('last-lyric').textContent = result.lyric;
   const s = result.score || {};
@@ -163,6 +179,8 @@ function takeSong(result) {
   drawRoll(s);
   const url = songUrl(result);
   if (url) $('player').src = url;
+  lastScore = s;
+  drawSingAlong();
 }
 
 function addSpeaker(value) {
@@ -249,6 +267,7 @@ document.addEventListener('DOMContentLoaded', () => {
       { name: 'Faders', how: 'drag; double-click returns one to its default; hover for what it does' },
       { name: 'Sings by itself', how: 'off: the bench still counts what happens but stays quiet' },
       { name: 'Plays on this desktop', how: 'the OS shell plays each song the bench sings by itself' },
+      { name: 'Sing along', how: 'on by default: a bouncing ball over the words, here and on the desktop' },
       { name: 'Speaker', how: 'also send each song to this Cast speaker; it interrupts whatever that speaker is playing' },
       { name: '🎶 Sing', how: 'sing the words now, ignoring the gap, to your tune if you give one' },
       { name: '🌙 Tune of the day', how: 'sing everything since the last one, and start counting again' },
@@ -261,7 +280,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('btn-sing').addEventListener('click', sing);
   $('btn-day').addEventListener('click', () => run(dayJob(), 'Tune of the day'));
   $('btn-window').addEventListener('click', singWindow);
-  for (const id of ['enabled', 'desktop']) {
+  for (const id of ['enabled', 'desktop', 'karaoke']) {
     $(id).addEventListener('change', (e) => { if (client) client.setFader(id, e.target.checked); });
   }
   $('speaker').addEventListener('change', (e) => { if (client) client.setFader('speaker', e.target.value); });

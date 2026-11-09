@@ -688,7 +688,7 @@ mod tests {
 
     #[test]
     fn an_s_is_noise_up_high_and_a_vowel_is_not() {
-        let syl = Syllable { onset: vec![S], nucleus: AH, coda: vec![], word: None };
+        let syl = Syllable { onset: vec![S], nucleus: AH, coda: vec![], word: None, text: String::new() };
         let x = sing(&[Sung { t0: 0.3, t1: 0.9, midi: 57.0, syllable: Some(&syl), vowel: AH }], singer(), 1.0);
         let s_part = &x[(0.23 * SR) as usize..(0.29 * SR) as usize];
         let vowel = &x[(0.5 * SR) as usize..(0.56 * SR) as usize];
@@ -699,7 +699,7 @@ mod tests {
     #[test]
     fn the_consonants_sit_under_the_vowel_and_are_still_there() {
         for (sound, lo, hi) in [(S, 0.2, 0.5), (SH, 0.1, 0.35), (F, 0.06, 0.3), (T, 0.03, 0.3), (M, 0.1, 0.5)] {
-            let syl = Syllable { onset: vec![sound], nucleus: AH, coda: vec![], word: None };
+            let syl = Syllable { onset: vec![sound], nucleus: AH, coda: vec![], word: None, text: String::new() };
             let x = sing(&[Sung { t0: 0.3, t1: 0.9, midi: 57.0, syllable: Some(&syl), vowel: AH }], singer(), 1.0);
             let d = duration_s(sound);
             let consonant = &x[((0.3 - d + d * 0.1) * SR) as usize..((0.3 - d * 0.02) * SR) as usize];

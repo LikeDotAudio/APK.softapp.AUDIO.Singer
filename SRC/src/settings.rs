@@ -69,6 +69,8 @@ pub struct Settings {
     pub desktop: bool,
     /// False: the bench watches and counts but does not sing by itself.
     pub enabled: bool,
+    /// A bouncing ball over the words, wherever a song plays. On unless turned off.
+    pub karaoke: bool,
 }
 
 impl Default for Settings {
@@ -79,6 +81,7 @@ impl Default for Settings {
             speaker: String::new(),
             desktop: true,
             enabled: true,
+            karaoke: true,
         }
     }
 }
@@ -121,6 +124,7 @@ impl Settings {
                 }
                 "desktop" => next.desktop = value.as_bool().ok_or("desktop is true or false")?,
                 "enabled" => next.enabled = value.as_bool().ok_or("enabled is true or false")?,
+                "karaoke" => next.karaoke = value.as_bool().ok_or("karaoke is true or false")?,
                 _ => {
                     let Some(fader) = FADERS.iter().find(|f| f.key == key) else {
                         return Err(format!("no fader is called {key:?}"));
@@ -144,6 +148,7 @@ impl Settings {
         out.insert("speaker".into(), json!(self.speaker));
         out.insert("desktop".into(), json!(self.desktop));
         out.insert("enabled".into(), json!(self.enabled));
+        out.insert("karaoke".into(), json!(self.karaoke));
         Value::Object(out)
     }
 
@@ -203,6 +208,18 @@ mod tests {
         let mut back = Settings::default();
         back.restore(&s.positions());
         assert_eq!(back, s);
+    }
+
+    #[test]
+    fn karaoke_is_on_by_default_and_an_older_saved_set_leaves_it_on() {
+        assert!(Settings::default().karaoke);
+        let mut s = Settings::default();
+        s.restore(&json!({"voice_level": 10}));
+        assert!(s.karaoke);
+        s.apply(&json!({"karaoke": false})).unwrap();
+        let mut back = Settings::default();
+        back.restore(&s.positions());
+        assert!(!back.karaoke);
     }
 
     #[test]

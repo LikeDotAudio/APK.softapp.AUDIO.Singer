@@ -62,3 +62,5 @@ select, input[type="text"], textarea { background: var(--sg-surface); color: var
 audio { width: 100%; height: 32px; }
 .recent { margin: 0; padding-left: 18px; max-height: 110px; overflow: auto; color: var(--sg-muted); }
 .recent a { color: inherit; }
+.sing-along:empty { display: none; }
+.sing-along { background: var(--sg-bg); border-radius: 4px; }

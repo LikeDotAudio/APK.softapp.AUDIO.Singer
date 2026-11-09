@@ -17,6 +17,7 @@
     <span class="spacer"></span>
     <label class="switch"><input type="checkbox" id="enabled"> Sings by itself</label>
     <label class="switch"><input type="checkbox" id="desktop"> Plays on this desktop</label>
+    <label class="switch"><input type="checkbox" id="karaoke"> Sing along</label>
     <label class="field-inline">Speaker <select id="speaker"><option value="">— none —</option></select></label>
   </header>
 
@@ -51,6 +52,7 @@
     </div>
     <div class="last">
       <div class="last-head"><strong id="last-lyric">Nothing sung yet.</strong> <small id="last-facts"></small></div>
+      <div id="sing-along" class="sing-along" aria-live="off"></div>
       <svg id="roll" class="roll" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="The melody of the last song"></svg>
       <audio id="player" controls></audio>
       <small id="day"></small>
@@ -61,6 +63,7 @@
   <script src="./vendor/apk-contracts/apk-contracts.global.js"></script>
   <script src="/FrontEnd/shared/apk-bus.js"></script>
   <script src="./vendor/apk-softapp/apk-softapp.js"></script>
+  <script src="js/karaoke.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

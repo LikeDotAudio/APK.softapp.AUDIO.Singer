@@ -18,6 +18,10 @@
 
 The same words always sing the same tune, so a recurring event becomes a melody you recognise. A fault is minor and falls, good news is major and rises, and a value or a trend sings **its own history as its melody**. What happens during the Gap is sung together next: the worst by name, then "and 12 more".
 
+## Sing along
+
+On by default: wherever a song plays, a bouncing ball hops over the words, landing on each syllable as it is sung. `js/karaoke.js` is one component for this page and the OS shell's overlay (`OS/core/singer-notice`), and it reads the audio's own clock, so it cannot drift from the voice. Turn it off with **Sing along**; a click dismisses one song's overlay.
+
 ## The faders
 
 The worker declares them (`SRC/src/settings.rs`) on the retained `incoming/detail`; the page draws whatever is declared. Level 0 is off: the harmony, the chords and the background are options by being faders.
@@ -38,7 +42,7 @@ The worker declares them (`SRC/src/settings.rs`) on the retained `incoming/detai
 | `SRC/src/render.rs` | The formant voice, the choir, the background, the room, the WAV |
 | `SRC/src/lib.rs` | The agent: bus loop, render thread, jobs, faders |
 | `SRC/src/bin/apk-singer-render.rs` | A song on the command line, no bus |
-| `index.html`, `css/`, `js/` | The page; `js/singer.js` is its logic with no DOM |
+| `index.html`, `css/`, `js/` | The page; `js/singer.js` is its logic with no DOM, `js/karaoke.js` the bouncing ball |
 | `Docker/` | The worker's image and compose stack |
 | `../../../OS/core/singer-notice/` (in APK.audio) | The shell's end: plays songs, tells the window and its problems |
 

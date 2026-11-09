@@ -25,6 +25,9 @@ pub struct Syllable {
     pub coda: Vec<Ph>,
     /// The word's spelling, on its first syllable (shown under the melody).
     pub word: Option<String>,
+    /// The letters a sing-along line shows for this syllable. Every syllable of
+    /// a word together spell it, so the line reads as the words.
+    pub text: String,
 }
 
 fn exception(word: &str) -> Option<&'static [Ph]> {
@@ -295,8 +298,44 @@ fn syllabify(sounds: &[Ph]) -> Vec<Syllable> {
             }
             None => sounds.len(),
         };
-        out.push(Syllable { onset: sounds[start..v].to_vec(), nucleus: sounds[v], coda: sounds[v + 1..end].to_vec(), word: None });
+        out.push(Syllable { onset: sounds[start..v].to_vec(), nucleus: sounds[v], coda: sounds[v + 1..end].to_vec(), word: None, text: String::new() });
         start = end;
+    }
+    out
+}
+
+/// A word's spelling cut into `n` pieces for a sing-along line: before the
+/// consonant that opens each vowel group when the word has that many, else evenly.
+/// A hyphen is not added: the ball says where the syllables are.
+pub fn spell_pieces(word: &str, n: usize) -> Vec<String> {
+    let chars: Vec<char> = word.chars().collect();
+    if n <= 1 || chars.len() <= 1 {
+        let mut out = vec![word.to_string()];
+        out.resize(n.max(1), String::new());
+        return out;
+    }
+    let is_vowel = |c: char| "aeiouyAEIOUY".contains(c);
+    let mut groups = Vec::new();
+    for i in 0..chars.len() {
+        if is_vowel(chars[i]) && (i == 0 || !is_vowel(chars[i - 1])) {
+            groups.push(i);
+        }
+    }
+    // A silent final e is not a group of its own.
+    if groups.len() > 1 && groups.last() == Some(&(chars.len() - 1)) && matches!(chars[chars.len() - 1], 'e' | 'E') {
+        groups.pop();
+    }
+    let cuts: Vec<usize> = if groups.len() == n {
+        groups.iter().skip(1).map(|g| if *g >= 2 && !is_vowel(chars[g - 1]) { g - 1 } else { *g }).collect()
+    } else {
+        (1..n).map(|k| (k * chars.len() / n).max(1)).collect()
+    };
+    let mut out = Vec::with_capacity(n);
+    let mut from = 0;
+    for cut in cuts.into_iter().chain(std::iter::once(chars.len())) {
+        let cut = cut.clamp(from, chars.len());
+        out.push(chars[from..cut].iter().collect());
+        from = cut;
     }
     out
 }
@@ -312,6 +351,10 @@ pub fn syllables(text: &str, max_words: usize) -> Vec<Syllable> {
         }
         if let Some(s) = out.get_mut(first) {
             s.word = Some(token.to_string());
+        }
+        let count = out.len() - first;
+        for (s, piece) in out[first..].iter_mut().zip(spell_pieces(token, count)) {
+            s.text = piece;
         }
     }
     out
@@ -360,6 +403,25 @@ mod tests {
         assert_eq!(count("--- !!! ???"), 0);
         assert_eq!(count("é ñ 日本語"), 0);
         assert!(count("don't stop") >= 2);
+    }
+
+    #[test]
+    fn a_word_is_cut_where_it_is_sung_and_the_pieces_spell_it_back() {
+        assert_eq!(spell_pieces("hello", 2), ["hel", "lo"]);
+        assert_eq!(spell_pieces("connection", 3), ["con", "nec", "tion"]);
+        assert_eq!(spell_pieces("line", 1), ["line"]);
+        assert_eq!(spell_pieces("34401A", 6), ["3", "4", "4", "0", "1", "A"]);
+        for (word, n) in [("oscilloscope", 4), ("rhythm", 3), ("a", 3), ("hmm", 2), ("é日本", 2)] {
+            let pieces = spell_pieces(word, n);
+            assert_eq!(pieces.len(), n, "{word}");
+            assert_eq!(pieces.concat(), word);
+        }
+    }
+
+    #[test]
+    fn every_syllable_carries_its_letters_and_the_line_reads_as_the_words() {
+        let line: String = syllables("the oscilloscope failed", 50).iter().map(|s| format!("{}{}", if s.word.is_some() { " " } else { "" }, s.text)).collect();
+        assert_eq!(line.trim(), "the oscilloscope failed");
     }
 
     #[test]

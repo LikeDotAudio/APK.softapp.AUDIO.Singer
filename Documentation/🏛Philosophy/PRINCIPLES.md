@@ -10,3 +10,4 @@
 - **A value's melody is its own history.** A value or a trend hands the composer its series as the contour (`compose_shaped`).
 - **It asks no instrument anything.** It only listens to what the bench already publishes, keeping the GPIB golden rule by having no part in it.
 - **A speaker is chosen, never assumed.** Casting interrupts whatever a speaker is playing, so it is off until someone picks one.
+- **The audio is the ball's clock.** `js/karaoke.js` places the ball from `audio.currentTime` on every frame, so a stall or a seek cannot separate it from the voice.
