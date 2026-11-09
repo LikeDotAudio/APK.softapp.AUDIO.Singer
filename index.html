@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!-- Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub -->
+<!-- MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Singer — APK.audio</title>
+  <link rel="stylesheet" href="./vendor/apk-contracts/apk-tokens.css">
+  <link rel="stylesheet" href="css/singer.css">
+</head>
+<body>
+  <header class="bar">
+    <span class="title">🎶 Singer</span>
+    <span id="engine" class="pill" data-apk-state="pending">Worker-SINGER: not heard yet</span>
+    <span id="job-state" class="state" role="status" data-apk-state="pending">Connecting to the bus…</span>
+    <span class="spacer"></span>
+    <label class="switch"><input type="checkbox" id="enabled"> Sings by itself</label>
+    <label class="switch"><input type="checkbox" id="desktop"> Plays on this desktop</label>
+    <label class="field-inline">Speaker <select id="speaker"><option value="">— none —</option></select></label>
+  </header>
+
+  <section class="selector" aria-label="Harmony engine">
+    <span class="selector-label">Harmony engine</span>
+    <div id="engines" class="engines" role="radiogroup" aria-label="Harmony engine"></div>
+    <small id="engine-help"></small>
+  </section>
+
+  <main id="desk" class="desk" aria-label="Faders"></main>
+
+  <section class="lower">
+    <div class="try">
+      <label for="text">Words to sing</label>
+      <textarea id="text" spellcheck="true" rows="2">the bench is singing and all is well</textarea>
+      <div class="row">
+        <select id="mood" aria-label="Mood">
+          <option value="info">Info</option>
+          <option value="good">Good news</option>
+          <option value="warning">Warning</option>
+          <option value="fault">Fault</option>
+        </select>
+        <button type="button" class="btn primary" id="btn-sing">🎶 Sing</button>
+        <button type="button" class="btn" id="btn-day">🌙 Tune of the day</button>
+        <button type="button" class="btn" id="btn-window">🪟 Sing the window</button>
+      </div>
+      <details>
+        <summary>Sing to my own tune (MIDI note numbers)</summary>
+        <input id="tune" type="text" placeholder="60:1 62:1 64:2 — note:beats, one syllable per note" spellcheck="false">
+      </details>
+      <div id="problem-slot"></div>
+    </div>
+    <div class="last">
+      <div class="last-head"><strong id="last-lyric">Nothing sung yet.</strong> <small id="last-facts"></small></div>
+      <svg id="roll" class="roll" viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="The melody of the last song"></svg>
+      <audio id="player" controls></audio>
+      <small id="day"></small>
+      <ol id="recent" class="recent"></ol>
+    </div>
+  </section>
+
+  <script src="./vendor/apk-contracts/apk-contracts.global.js"></script>
+  <script src="/FrontEnd/shared/apk-bus.js"></script>
+  <script src="./vendor/apk-softapp/apk-softapp.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

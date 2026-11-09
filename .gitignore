@@ -1,0 +1,4 @@
+# A song is rendered and stored, never committed.
+*.wav
+SRC/target/
+node_modules/

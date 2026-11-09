@@ -1,0 +1,11 @@
+{
+  "name": "audio-singer",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Singer — the bench sings what happened; Worker-SINGER in Rust, and the page of faders that controls it",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:worker": "cargo test --manifest-path SRC/Cargo.toml"
+  }
+}

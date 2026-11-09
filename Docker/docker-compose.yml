@@ -1,0 +1,64 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+#
+# Worker-SINGER — the bench sings what happens to it, in the background.
+#     docker compose -f 'PODS/POD.workers/Docker/docker-compose.yml' up -d --build singer
+# Mountable on its own as well; it then lands in the same `workers` project:
+#     docker compose -f 'PODS/POD.THIN/Softapps/AUDIO/AUDIO.Singer/Docker/docker-compose.yml' up -d --build
+#
+# NOT ONLY A JOB ANSWERER: it also watches the bus and sings by itself, so no
+# page has to be open. A job (sing, day, tell) goes to .../singer/outgoing/job;
+# the faders to .../singer/outgoing/command; every song is announced on
+# .../singer/incoming/result; the faders stand retained on .../singer/incoming/detail.
+# A WAV is never on the bus except on its way to a Cast speaker you chose: it is
+# PUT to http://Storage-Portal/api/files/singer/<id>.wav, in-network.
+#
+# NO PORT, NO SOUND CARD. It renders and hands over; whoever plays it plays it.
+
+# ONE PROJECT FOR THE POD — every worker stack declares it.
+name: workers
+
+services:
+  singer:
+    build:
+      # The repo root, counted from THIS file's real path: Docker → AUDIO.Singer →
+      # AUDIO → Softapps → POD.THIN → PODS → root.
+      context: "../../../../../.."
+      dockerfile: "PODS/POD.THIN/Softapps/AUDIO/AUDIO.Singer/Docker/Dockerfile"
+    image: worker-singer:local
+    container_name: Worker-SINGER
+    restart: unless-stopped
+    labels:
+      audio.apk.purpose: "worker: sings what happens on the bench (connections, errors, values, trends, the window) as rendered songs on the file store"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    mem_reservation: 16m
+    # The runner's health file is the only thing written: a song is built in memory and PUT.
+    tmpfs:
+      - /tmp:size=1m
+    environment:
+      APK_POD: POD.workers
+      MQTT_HOST: ${APK_WORKER_MQTT_HOST:-broker}
+      MQTT_PORT: ${APK_WORKER_MQTT_PORT:-1883}
+      APK_MQTT_USERNAME: ${APK_MQTT_USERNAME:-}
+      APK_MQTT_PASSWORD: ${APK_MQTT_PASSWORD:-}
+      APK_NODE: ${APK_NODE:-}
+      APK_IMAGE_REV: ${APK_IMAGE_REV:-unstamped}
+    networks: [default, bus]
+    healthcheck:
+      test: ["CMD", "apk-plugin-health"]
+      interval: 60s
+      start_interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+# Every worker stack repeats this block verbatim; `include:` merges top-level
+# sections and an identical declaration is what makes that merge a no-op.
+networks:
+  default:
+    name: workers
+  bus:
+    external: true
+    name: apk-audio_default

@@ -1,0 +1,43 @@
+# apk-worker-singer — the bench sings what happened to it. A background worker:
+# it watches the bus, turns what happened into a lyric and a melody, renders a
+# WAV (voice, chord harmony, background) and hands it to whoever plays it.
+# Rendered, then played: nothing here runs in real time.
+#
+# ITS OWN WORKSPACE: a worker builds its own image, so a broken worker never
+# fails the plugin build and the reverse.
+#
+# THE SDK BY TAG, like every worker: a clone of this repository builds with
+# nothing around it. In the monorepo the locally excluded SRC/.cargo/config.toml
+# patches both names to the local runner and contracts; the image passes the
+# same patches as --config (Docker/Dockerfile).
+[package]
+name = "apk-worker-singer"
+version = "1.0.0"
+edition = "2024"
+
+[workspace]
+
+[lib]
+name = "apk_worker_singer"
+path = "src/lib.rs"
+
+[dependencies]
+apk-plugin-runner = { git = "https://github.com/LikeDotAudio/APK.plugin.SDK", tag = "sdk-v2.3" }
+apkaudio-contracts = { git = "https://github.com/LikeDotAudio/APK.plugin.SDK", tag = "sdk-v2.3" }
+rumqttc = "0.24"
+serde_json = "1"
+
+[[bin]]
+name = "apk-worker-singer"
+path = "src/bin/apk-worker-singer.rs"
+
+[[bin]]
+name = "apk-singer-render"
+path = "src/bin/apk-singer-render.rs"
+
+# Unoptimised, the synth is an order of magnitude slower per sample.
+[profile.release]
+opt-level = 3
+
+[profile.dev]
+opt-level = 2

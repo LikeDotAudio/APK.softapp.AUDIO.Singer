@@ -1,0 +1,18 @@
+{
+  "id": "Singer",
+  "name": "Singer",
+  "icon": "🎶",
+  "group": "Pipeline",
+  "subGroup": "01 · Event",
+  "kind": "web",
+  "class": "execution",
+  "entry": "index.html",
+  "tech": "web",
+  "app": "APK:Softapps/AUDIO/AUDIO.Singer/index.html",
+  "description": "EVENT: SINGER — the bench sings what happened: connections, errors, values, trends and what is in the window, as short rendered songs with a voice, chord harmony and a background. Worker-SINGER does it in the background; this page is its remote control: a set of faders and a harmony engine selector.",
+  "autostart": false,
+  "requires": {
+    "workers": ["singer"],
+    "services": ["broker"]
+  }
+}

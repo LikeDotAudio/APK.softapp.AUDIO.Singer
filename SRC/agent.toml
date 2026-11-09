@@ -1,0 +1,19 @@
+# Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
+# MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
+#
+# WHAT THIS AGENT IS, compiled into apk-worker-singer by `manifest = "agent.toml"`.
+[agent]
+name = "singer"
+kind = "worker"
+title = "Singer (the bench sings what happened)"
+status = "live"
+summary = "Watches the bus for connections, errors, values and trends, composes a short song about them and renders it to a WAV on the file store; answers outgoing/job (sing, day, tell) on incoming/result; its faders arrive on outgoing/command and stand retained on incoming/detail."
+
+[telemetry]
+# GET /status and GET /telemetry on 127.0.0.1:8242. APK_TELEMETRY_PORT moves it; 0 turns it off.
+port = 8242
+
+[config]
+reads = ["raise", "enabled", "file_store_origin", "file_store_path", "put_timeout_s", "max_job_bytes",
+         "max_text_chars", "max_notes", "max_song_s", "lyric_words", "max_sung_events", "state_leaves",
+         "connection_skip", "value_leaves", "trend_min_samples", "trend_min_fit", "settle_s"]
