@@ -60,3 +60,7 @@ The worker declares them (`SRC/src/settings.rs`) on the retained `incoming/detai
 ```bash
 cargo run --release --manifest-path SRC/Cargo.toml --bin apk-singer-render -- out.wav "the oscilloscope failed" fault choir harmony_voices=3
 ```
+
+<!-- wiki:smoke -->
+**Smoke test** — ❌ FAIL 2/3 since 2026-11-09 00:46 EST — [results](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
+<!-- /wiki:smoke -->
