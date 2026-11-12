@@ -24,3 +24,7 @@ From this repository's own commits (the commit message is the record):
 - ROAD-3715: Singer lyrics read as sentences — red-flag why gets its clause, quoted SCPI dropped, every model's error leaf heard (`d5d9b39`)
 - re-vendor apk-contracts web bundle: contracts 2.4.0 retires APK.audio/Tests/{suite} (ROAD-3729) (`3f3c2ca`)
 - pin sdk-v2.4 (ROAD-3731: contracts 2.4.0 published) (`1812fa1`)
+- wiki: lanes, README and smoke result refreshed (wiki.py + smoke.py) (`981e1ae`)
+- vendor: apk-contracts re-vendored (contracts gained the youtube_audio problem codes, root f013ba68a) (`05e3963`)
+- vendor/apk-contracts: refresh to contracts/generated/web after ROAD-3759 (contracts split; CHAT_TOPIC origin note) (`3e9912e`)
+- vendor: apk-softapp / apk-table re-joined from their parts (one GENERATED banner line; ROAD-3762) (`085c8df`)
