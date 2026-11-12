@@ -189,3 +189,11 @@ test('the overlay lists every failed line the song only counted', () => {
   assert.equal(moreText(lines, 4, false), '');
   assert.deepEqual(linesToShow({ lyric: 'x' }), []);
 });
+
+test('the overlay never takes its host\'s place: its own position rule has no specificity', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../js/overlay.js', import.meta.url), 'utf8');
+  const css = src.slice(src.indexOf('const CSS = `'), src.indexOf('`;', src.indexOf('const CSS = `')));
+  assert.match(css, /:where\(\.apk-singer-overlay\)\s*\{\s*position:\s*relative;/);
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /(^|\n)\.apk-singer-overlay\s*\{[^}]*position/, 'a bare class would override the shell\'s position: fixed');
+});

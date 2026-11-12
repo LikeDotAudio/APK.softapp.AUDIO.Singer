@@ -20,7 +20,11 @@
 
   const STYLE_ID = 'apk-singer-overlay-style';
   const CSS = `
-.apk-singer-overlay { position: relative; }
+/* :where — no specificity, so a host that places the card itself (the shell's
+   .singer-notice-ball is position: fixed, low and centred) keeps its place. A plain
+   class here, injected after the shell's sheet, won and turned the card relative:
+   it sat off the top of the screen with its Mute (measured 2026-11-11, ROAD-3700). */
+:where(.apk-singer-overlay) { position: relative; }
 .apk-singer-overlay-bar { position: absolute; top: 6px; right: 8px; display: flex; gap: 6px; z-index: 1; }
 .apk-singer-overlay-btn { font: 600 12px/1 system-ui, sans-serif; padding: 5px 9px; border-radius: 6px; cursor: pointer;
   color: var(--text, #e5e5e5); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); }
