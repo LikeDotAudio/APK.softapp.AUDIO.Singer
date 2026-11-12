@@ -120,6 +120,9 @@ pub fn subscriptions(listen: &Listen) -> Result<Vec<String>, String> {
         any_module(baremetal_io::module_incoming(crate::MODULE, "state").map_err(e)?.0),
         any_module(baremetal_io::module_incoming(crate::MODULE, "selftest_report").map_err(e)?.0),
         format!("{}/System/Log/+/error", topics::ROOT),
+        // Every open problem on the bench (ROAD-3695): the SDK's retained
+        // ProblemRecords, whoever raised them — the shell, a softapp, a plugin.
+        format!("{}/System/Problems/#", topics::ROOT),
         format!("{device}/+/+/+/Reading/#"),
     ];
     for leaf in &listen.state_leaves {
@@ -231,6 +234,8 @@ pub struct Watcher {
     states: HashMap<String, String>,
     verdicts: HashMap<String, String>,
     errors: HashMap<String, String>,
+    /// Problem topic → the name it was sung under, for "is fine again".
+    problems: HashMap<String, String>,
 }
 
 impl Watcher {
@@ -239,6 +244,7 @@ impl Watcher {
         match segments.as_slice() {
             [_, "System", "Captures", "RedFlag", ..] => self.red_flag(payload, retained),
             [_, "System", "Log", source, "error"] => log_error(source, payload, retained),
+            [_, "System", "Problems", source, _key] => self.problem(topic, source, payload, retained),
             [_, "System", "Protocols", module, "incoming", "state"] => self.plugin_state(module, payload, retained),
             [_, "System", "Protocols", module, "incoming", "selftest_report"] => self.selftest(module, payload, retained),
             [_, "System", "Protocols", protocol, "Device", rest @ ..] if rest.len() >= 2 => {
@@ -283,6 +289,28 @@ impl Watcher {
                 Some(Event::new(About::Error, mood, name, &verb))
             }
         }
+    }
+
+    /// A ProblemRecord raised (sung once, in the catalogue's title), raised
+    /// again (counted, not sung), or cleared by its tombstone (sung as fine
+    /// again). What the broker held on connect is the baseline, never sung.
+    fn problem(&mut self, topic: &str, source: &str, payload: &[u8], retained: bool) -> Option<Event> {
+        if payload.iter().all(u8::is_ascii_whitespace) {
+            let name = self.problems.remove(topic)?;
+            return (!retained).then(|| Event::new(About::Error, Mood::Good, name, "is fine again"));
+        }
+        let doc: Value = serde_json::from_slice(payload).ok()?;
+        let code = doc.get("code")?.as_str()?;
+        let subject = doc.get("subject").and_then(Value::as_str).filter(|s| !s.is_empty() && s.len() <= 40);
+        let name = subject.map_or_else(|| source.replace(['_', '-'], " "), |s| spoken_name(s));
+        let before = self.problems.insert(topic.to_string(), name.clone());
+        if retained || before.is_some() {
+            return None;
+        }
+        let p = apkaudio_contracts::problems::problem(code);
+        let title = p.title.trim_end_matches('.').to_lowercase();
+        let mood = if p.retry { Mood::Warning } else { Mood::Fault };
+        Some(Event::new(About::Error, mood, name, &format!("has a problem: {title}")))
     }
 
     fn instrument_error(&mut self, protocol: &str, path: &[&str], payload: &[u8], retained: bool) -> Option<Event> {
@@ -356,6 +384,14 @@ fn log_error(source: &str, payload: &[u8], retained: bool) -> Option<Event> {
         return None;
     }
     let text = std::str::from_utf8(payload).ok()?;
+    // A reporter's raise twin ("problem <code> — …" with that code) is the
+    // problem record said again: the Problems family sings it, once.
+    if let Ok(Value::Object(m)) = serde_json::from_str::<Value>(text) {
+        let msg = m.get("message").and_then(Value::as_str).unwrap_or("");
+        if m.get("code").and_then(Value::as_str).is_some_and(|c| msg.starts_with(&format!("problem {c}"))) {
+            return None;
+        }
+    }
     let message = match serde_json::from_str::<Value>(text) {
         Ok(Value::Object(m)) => ["message", "msg", "text", "error"].iter().find_map(|k| m.get(*k)?.as_str().map(str::to_string)).unwrap_or_default(),
         _ => text.to_string(),
@@ -529,6 +565,7 @@ mod tests {
             "APK.audio/System/Protocols/+/incoming/state",
             "APK.audio/System/Protocols/+/incoming/selftest_report",
             "APK.audio/System/Log/+/error",
+            "APK.audio/System/Problems/#",
             "APK.audio/System/Protocols/+/Device/+/+/+/Reading/#",
             "APK.audio/System/Protocols/+/Device/+/+/+/status",
             "APK.audio/System/Protocols/+/Device/+/presence",
@@ -630,6 +667,32 @@ mod tests {
         assert_eq!(take(&mut w, t, br#"{"message":"disk full"}"#, true), None);
         assert_eq!(take(&mut w, t, br#"{"message":"disk full"}"#, false).unwrap().line, "the web osapi logged disk full");
         assert_eq!(take(&mut w, t, b"plain words here", false).unwrap().line, "the web osapi logged plain words here");
+    }
+
+    #[test]
+    fn a_problem_sings_once_in_the_catalogues_words_and_its_clearing_once() {
+        let t = "APK.audio/System/Problems/visa/timeout-1a2b3c4d";
+        let rec = |n: u64| serde_json::json!({"schemaVersion": 1, "code": "timeout", "source": "visa", "key": "timeout-1a2b3c4d",
+            "raised_at": "2026-11-11T14:00:00.000Z", "last_at": "2026-11-11T14:00:00.000Z", "count": n,
+            "subject": "visa/DMM/34401A/DevttyUSB0"}).to_string().into_bytes();
+        let mut w = Watcher::default();
+        let held = "APK.audio/System/Problems/os-shell/fetch_failed";
+        assert_eq!(take(&mut w, held, br#"{"code":"fetch_failed","source":"os-shell","key":"fetch_failed","last_at":"2026-11-11T13:00:00Z","count":1}"#, true), None);
+        let e = take(&mut w, t, &rec(1), false).expect("a new problem is news");
+        assert_eq!(e.line, "the DMM 34401A has a problem: no answer in time");
+        assert_eq!(take(&mut w, t, &rec(2), false), None, "raised again is counted, not sung");
+        let ok = take(&mut w, t, b"", false).expect("its clearing is news");
+        assert_eq!((ok.line.as_str(), ok.mood), ("the DMM 34401A is fine again", Mood::Good));
+        assert_eq!(take(&mut w, t, b"", false), None, "a tombstone for nothing held is not news");
+        assert_eq!(take(&mut w, held, b"", true), None, "a retained clearing on connect is the baseline");
+    }
+
+    #[test]
+    fn a_reporters_raise_twin_on_the_log_is_not_sung_twice() {
+        let t = "APK.audio/System/Log/visa/error";
+        let mut w = Watcher::default();
+        assert_eq!(take(&mut w, t, r#"{"message":"problem timeout — HP 34401A","code":"timeout"}"#.as_bytes(), false), None);
+        assert!(take(&mut w, t, br#"{"message":"500 on /api/x: boom","code":"http_server_error"}"#, false).is_some());
     }
 
     #[test]
