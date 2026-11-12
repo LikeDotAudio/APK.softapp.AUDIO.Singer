@@ -14,5 +14,5 @@ The bench sings what happened: a background worker in Rust, and the page of fade
 <!-- /wiki:lanes -->
 
 <!-- wiki:smoke -->
-**Smoke test** — ❌ FAIL 2/3 since 2026-11-09 00:46 EST — [results](%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
+**Smoke test** — ✅ PASS 4/4 since 2026-11-12 00:15 EST — [results](%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
 <!-- /wiki:smoke -->
