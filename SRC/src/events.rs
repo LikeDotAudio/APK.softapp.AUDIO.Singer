@@ -86,6 +86,9 @@ pub struct Listen {
     pub state_leaves: Vec<String>,
     pub connection_skip: Vec<String>,
     pub value_leaves: Vec<String>,
+    /// Reading leaves that carry the instrument's own error queue answer
+    /// (`-113,"Undefined header"`): each model's GUI names its query.
+    pub error_leaves: Vec<String>,
 }
 
 fn list(v: Option<&str>) -> Vec<String> {
@@ -95,7 +98,7 @@ fn list(v: Option<&str>) -> Vec<String> {
 impl Listen {
     pub fn from_section(section: &Value) -> Listen {
         let key = |k: &str| section.get(k).and_then(Value::as_str);
-        Listen { state_leaves: list(key("state_leaves")), connection_skip: list(key("connection_skip")), value_leaves: list(key("value_leaves")) }
+        Listen { state_leaves: list(key("state_leaves")), connection_skip: list(key("connection_skip")), value_leaves: list(key("value_leaves")), error_leaves: list(key("error_leaves")) }
     }
 
     fn is_value_leaf(&self, leaf: &str) -> bool {
@@ -154,9 +157,37 @@ fn unspeakable(token: &str) -> bool {
     (hex && token.len() >= 8) || digits >= 7 || token.contains('.')
 }
 
-/// The first few words of a message, as something singable.
+/// The first few words of a message, as something singable. A quoted span
+/// (`'*RST'`, `":MEAS:VOLT?"`) is a command or a path, not words: it is
+/// dropped whole, and an apostrophe only counts inside a word (`isn't`), so
+/// `slow '*RST' on visa/Power` never comes out as `slow ' rst' on visa power`.
 fn gist(text: &str, words: usize) -> String {
-    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '\'')).filter(|w| !w.is_empty()).take(words).collect::<Vec<_>>().join(" ").to_lowercase()
+    let mut plain = String::with_capacity(text.len());
+    let mut quote: Option<char> = None;
+    let mut prev = ' ';
+    for c in text.chars() {
+        match quote {
+            Some(q) if c == q => {
+                quote = None;
+                plain.push(' ');
+            }
+            Some(_) => {}
+            // An opening quote stands after a space or at the start; one inside a word is an apostrophe.
+            None if (c == '\'' || c == '"') && !prev.is_ascii_alphanumeric() => quote = Some(c),
+            None => plain.push(c),
+        }
+        prev = c;
+    }
+    // An unclosed quote was not a quote after all: fall back to the whole text.
+    let source = if quote.is_some() { text } else { plain.as_str() };
+    source
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '\''))
+        .map(|w| w.trim_matches('\''))
+        .filter(|w| !w.is_empty())
+        .take(words)
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
 }
 
 /// An instrument's error text out of `-113,"Undefined header"`, however wrapped.
@@ -249,7 +280,7 @@ impl Watcher {
             [_, "System", "Protocols", module, "incoming", "selftest_report"] => self.selftest(module, payload, retained),
             [_, "System", "Protocols", protocol, "Device", rest @ ..] if rest.len() >= 2 => {
                 let leaf = rest[rest.len() - 1];
-                if rest.len() >= 3 && rest[rest.len() - 2] == "Reading" && leaf == "Read_Error" {
+                if rest.len() >= 3 && rest[rest.len() - 2] == "Reading" && listen.error_leaves.iter().any(|l| l == leaf) {
                     return self.instrument_error(protocol, &rest[..rest.len() - 2], payload, retained);
                 }
                 if listen.state_leaves.iter().any(|l| l == leaf) && !listen.connection_skip.iter().any(|p| p == protocol) {
@@ -271,8 +302,16 @@ impl Watcher {
         }
         let name = spoken_name(doc.get("device")?.as_str()?);
         // The instrument's own words, when the ticket quotes them.
-        let said = doc.get("why").and_then(Value::as_str).and_then(|w| w.rsplit("says:").next().and_then(scpi_error));
-        let because = said.map_or(String::new(), |s| format!(" {s}"));
+        // `why` is the plugin's sentence; only two parts of it are singable: the
+        // instrument's own SCPI words after `says:`, or that it is not answering.
+        // Glued on bare they read "failed undefined header", so each gets its clause.
+        let why = doc.get("why").and_then(Value::as_str).unwrap_or("");
+        let said = why.split_once("says:").and_then(|(_, w)| scpi_error(w));
+        let because = match said {
+            Some(s) => format!(", it says {s}"),
+            None if why.contains("not answering") => ", it is not answering".to_string(),
+            None => String::new(),
+        };
         match (before, closed) {
             // A ticket that already stands open has only been counted again.
             (Some(false), false) | (Some(true), true) | (None, true) => None,
@@ -379,8 +418,13 @@ impl Watcher {
     }
 }
 
+/// The red-flag book logs every ticket it opens or bumps as a LogLine on
+/// `System/Log/red-flags/error`; the ticket itself is the RedFlag capture slot,
+/// which `red_flag` already sings. The log copy is the same event said again.
+const RED_FLAG_LOG_SOURCE: &str = "red-flags";
+
 fn log_error(source: &str, payload: &[u8], retained: bool) -> Option<Event> {
-    if retained {
+    if retained || source == RED_FLAG_LOG_SOURCE {
         return None;
     }
     let text = std::str::from_utf8(payload).ok()?;
@@ -392,15 +436,20 @@ fn log_error(source: &str, payload: &[u8], retained: bool) -> Option<Event> {
             return None;
         }
     }
-    let message = match serde_json::from_str::<Value>(text) {
-        Ok(Value::Object(m)) => ["message", "msg", "text", "error"].iter().find_map(|k| m.get(*k)?.as_str().map(str::to_string)).unwrap_or_default(),
-        _ => text.to_string(),
+    let (message, subject) = match serde_json::from_str::<Value>(text) {
+        Ok(Value::Object(m)) => (
+            ["message", "msg", "text", "error"].iter().find_map(|k| m.get(*k)?.as_str().map(str::to_string)).unwrap_or_default(),
+            // A LogLine about a device names it; sing the device, not the reporter.
+            m.get("subject").and_then(Value::as_str).filter(|s| !s.is_empty() && s.len() <= 80).map(spoken_name),
+        ),
+        _ => (text.to_string(), None),
     };
     let words = gist(&message, 6);
     if words.is_empty() {
         return None;
     }
-    Some(Event::new(About::Error, Mood::Fault, source.replace(['_', '-'], " "), &format!("logged {words}")))
+    let name = subject.unwrap_or_else(|| source.replace(['_', '-'], " "));
+    Some(Event::new(About::Error, Mood::Fault, name, &format!("logged {words}")))
 }
 
 /// What the bench has been through since the last tune of the day.
@@ -546,6 +595,7 @@ mod tests {
             state_leaves: vec!["status".into(), "state".into(), "presence".into()],
             connection_skip: vec!["wifi".into()],
             value_leaves: vec!["meter_reading/value".into(), "MEASure_*".into()],
+            error_leaves: vec!["Read_Error".into(), "Error".into(), "Get_Error".into(), "Get_Error_Queue".into()],
         }
     }
 
@@ -628,10 +678,67 @@ mod tests {
                                       "why": "read error 15 — instrument says: -113,\"Undefined header\""});
         let e = take(&mut w, FLAG, doc.to_string().as_bytes(), false).unwrap();
         assert_eq!(e.mood, Mood::Fault);
-        assert_eq!(e.line, "the DMM 34401A failed undefined header");
+        assert_eq!(e.line, "the DMM 34401A failed, it says undefined header");
         assert_eq!(take(&mut w, FLAG, doc.to_string().as_bytes(), false), None, "counted again is not news");
         let ok = take(&mut w, FLAG, &flag(5, "failed", Some(9.0)), false).unwrap();
         assert_eq!(ok.mood, Mood::Good);
+    }
+
+    // Real payloads, copied off the bench's broker 2026-11-11 (ROAD-3715).
+    const LCR_FLAG: &str = r#"{"id":956,"opened":1794451545.3175511,"last":1794451815.739563,"closed":null,"device":"visa/LCR/4263A/Dev711","resource":"TCPIP::44.44.44.222::gpib7,11::INSTR","command":"INP?","kind":"failed","code":"visa_command_failed","why":"read error 15 \u2014 instrument says: -113,\"Undefined header\" | -420,\"Query UNTERMINATED\"","elapsed_ms":5267,"worst_ms":5478,"limit_ms":1500,"count":12,"status":"open","note":null}"#;
+    const POWER_FLAG: &str = r#"{"id":952,"opened":1794449110.9807522,"last":1794449110.9807522,"closed":null,"device":"visa/Power/66104A/Dev730-5","resource":"TCPIP::44.44.44.222::gpib7,30,5::INSTR","command":"*TST?","kind":"failed","code":"visa_command_failed","why":"write error 15 \u2014 :SYSTem:ERRor? did not answer either (write error 15) \u2014 the instrument is not answering","elapsed_ms":30351,"worst_ms":30351,"limit_ms":10000,"count":1,"status":"open","note":null}"#;
+    const SLOW_FLAG: &str = r#"{"id":590,"opened":1794027623.782049,"last":1794448873.563335,"closed":null,"device":"visa/DMM/34401A/DevttyUSB0","resource":"ASRL/dev/ttyUSB0::INSTR","command":"*TST?","kind":"slow","code":"visa_command_slow","why":"took 16211 ms, over the 10000 ms a bulk transfer may take","elapsed_ms":16211,"worst_ms":16515,"limit_ms":10000,"count":11,"status":"open","note":null}"#;
+
+    #[test]
+    fn red_flag_family_real_payloads_sing_whole_sentences() {
+        let flag = "APK.audio/System/Captures/RedFlag/x";
+        let mut w = Watcher::default();
+        assert_eq!(take(&mut w, flag, LCR_FLAG.as_bytes(), false).unwrap().line, "the LCR 4263A failed, it says undefined header");
+        assert_eq!(take(&mut w, flag, POWER_FLAG.as_bytes(), false).unwrap().line, "the Power 66104A failed, it is not answering");
+        let slow = take(&mut w, flag, SLOW_FLAG.as_bytes(), false).unwrap();
+        assert_eq!((slow.line.as_str(), slow.mood), ("the DMM 34401A is running slow", Mood::Warning));
+    }
+
+    #[test]
+    fn red_flag_log_twin_is_not_sung_again() {
+        // What red_flags.py `_log_error` publishes for the slow *RST ticket the Singer sang as
+        // "the red flags logged slow ' rst' on visa power".
+        let t = "APK.audio/System/Log/red-flags/error";
+        let line = r#"{"schemaVersion":1,"ts":"2026-11-11T22:41:13.000Z","source":"red-flags","level":"error","message":"slow '*RST' on visa/Power/66104A/Dev730-5 (3\u00d7) \u2014 took 3386 ms, over the 1500 ms an ordinary command may take","code":"visa_command_slow","subject":"visa/Power/66104A/Dev730-5","detail":"{}"}"#;
+        let mut w = Watcher::default();
+        assert_eq!(take(&mut w, t, line.as_bytes(), false), None);
+    }
+
+    #[test]
+    fn a_log_line_about_a_device_sings_the_device_and_drops_quoted_commands() {
+        let t = "APK.audio/System/Log/visa/error";
+        let line = r#"{"schemaVersion":1,"ts":"2026-11-11T22:41:13.000Z","source":"visa","level":"error","message":"write ':MEAS:VOLT?' refused: bus busy","subject":"visa/DMM/34401A/DevttyUSB0"}"#;
+        let mut w = Watcher::default();
+        assert_eq!(take(&mut w, t, line.as_bytes(), false).unwrap().line, "the DMM 34401A logged write refused bus busy");
+    }
+
+    #[test]
+    fn every_models_error_query_leaf_sings_the_instruments_words() {
+        // Leaf names off the bench's broker 2026-11-11: the 6060B says Error, the 54641D Get_Error,
+        // the 33220A/4263A Get_Error_Queue, the 34401A/66xxxA Read_Error. Only Read_Error used to sing.
+        let mut w = Watcher::default();
+        for (dev, leaf) in [("Load/6060B/Dev722", "Error"), ("Oscilloscope/54641D/Dev716", "Get_Error"),
+                            ("LCR/4263A/Dev711", "Get_Error_Queue"), ("DMM/34401A/DevttyUSB0", "Read_Error")] {
+            let t = format!("APK.audio/System/Protocols/visa/Device/{dev}/Reading/{leaf}");
+            let quiet = r#"{"origin":"visa","schemaVersion":1.0,"ts":"2026-11-12T01:45:26.254Z","value":"+0,\"No error\""}"#;
+            assert_eq!(take(&mut w, &t, quiet.as_bytes(), false), None, "{leaf}: an empty queue says nothing");
+            let said = r#"{"origin":"visa","schemaVersion":1.0,"ts":"2026-11-12T01:45:26.254Z","value":"-113,\"Undefined header\""}"#;
+            let e = take(&mut w, &t, said.as_bytes(), false).unwrap_or_else(|| panic!("{leaf} sang nothing"));
+            assert!(e.line.ends_with("says undefined header"), "{leaf}: {}", e.line);
+        }
+    }
+
+    #[test]
+    fn gist_keeps_apostrophes_inside_words_only() {
+        assert_eq!(gist("slow '*RST' on visa/Power", 6), "slow on visa power");
+        assert_eq!(gist("it isn't answering", 6), "it isn't answering");
+        assert_eq!(gist("the 'unclosed quote stays", 6), "the unclosed quote stays");
+        assert_eq!(gist("say \"*IDN?\" then", 6), "say then");
     }
 
     #[test]

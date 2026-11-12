@@ -16,4 +16,4 @@ port = 8242
 [config]
 reads = ["raise", "enabled", "file_store_origin", "file_store_path", "put_timeout_s", "max_job_bytes",
          "max_text_chars", "max_notes", "max_song_s", "lyric_words", "max_sung_events", "state_leaves",
-         "connection_skip", "value_leaves", "trend_min_samples", "trend_min_fit", "settle_s"]
+         "connection_skip", "value_leaves", "error_leaves", "trend_min_samples", "trend_min_fit", "settle_s"]
