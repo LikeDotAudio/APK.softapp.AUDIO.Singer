@@ -476,6 +476,24 @@ pub fn batch_lyric(events: &[Event], named: usize) -> Option<(String, Mood, Vec<
     Some((lyric, worst.mood, worst.series.clone()))
 }
 
+/// Every distinct line in a batch, worst first, at most `max`: what "and N more"
+/// stands for, so the page can show what actually failed (owner 2026-11-11:
+/// "it sang an error of 42 problems... but i have no idea what failed").
+pub fn batch_lines(events: &[Event], max: usize) -> Vec<String> {
+    let mut sorted: Vec<&Event> = events.iter().collect();
+    sorted.sort_by_key(|e| std::cmp::Reverse(e.rank()));
+    let mut lines: Vec<String> = Vec::new();
+    for e in sorted {
+        if lines.len() >= max {
+            break;
+        }
+        if !lines.contains(&e.line) {
+            lines.push(e.line.clone());
+        }
+    }
+    lines
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -712,5 +730,13 @@ mod tests {
         assert_eq!(mood, Mood::Fault);
         assert_eq!(lyric, "today the bench had 3 faults and 1 warning the scope failed the most the load is rising");
         assert_eq!(Day::from_json(&day.to_json()), day);
+    }
+
+    #[test]
+    fn batch_lines_lists_every_distinct_line_worst_first() {
+        let ev = |line: &str, mood: Mood| Event { about: About::Error, mood, subject: String::new(), line: line.into(), series: Vec::new() };
+        let events = vec![ev("the dmm failed", Mood::Warning), ev("the scope failed", Mood::Fault), ev("the dmm failed", Mood::Warning), ev("the psu failed", Mood::Info)];
+        assert_eq!(batch_lines(&events, 50), vec!["the scope failed", "the dmm failed", "the psu failed"]);
+        assert_eq!(batch_lines(&events, 1), vec!["the scope failed"]);
     }
 }

@@ -176,3 +176,16 @@ test('the ball comes in before the first word and rests on the last', () => {
   assert.ok(ballAt(steps, 2 - 0.3).height > 0.9, 'hopping in');
   assert.deepEqual(ballAt(steps, 99), { index: 2, hop: 0, height: 0 });
 });
+
+import '../js/overlay.js';
+const { moreText, linesToShow } = globalThis.APKSingerOverlay;
+
+test('the overlay lists every failed line the song only counted', () => {
+  const song = { lyric: 'the scope failed and the dmm failed and 2 more', lines: ['the scope failed', 'the dmm failed', 'the psu failed', 'the load failed', ''] };
+  const lines = linesToShow(song);
+  assert.deepEqual(lines, ['the scope failed', 'the dmm failed', 'the psu failed', 'the load failed']);
+  assert.equal(moreText(lines, 2, false), '2 more ▾');
+  assert.equal(moreText(lines, 2, true), '2 more ▴');
+  assert.equal(moreText(lines, 4, false), '');
+  assert.deepEqual(linesToShow({ lyric: 'x' }), []);
+});

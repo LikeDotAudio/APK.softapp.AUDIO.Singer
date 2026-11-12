@@ -36,6 +36,9 @@ use rumqttc::{Client, Event as MqttEvent, MqttOptions, Packet, QoS};
 use serde_json::{Value, json};
 
 use compose::{Given, Mood, Song};
+/// How many of a batch's lines ride on the song's result (the page lists them);
+/// bounded so the result stays well under the client's packet ceiling.
+const BATCH_LINES_MAX: usize = 50;
 use events::{About, Day, Event, Listen, Reading, Watcher};
 use harmony::Engine;
 use settings::Settings;
@@ -455,10 +458,14 @@ impl Singer {
         }
         let events = std::mem::take(&mut self.waiting);
         let Some((lyric, mood, series)) = events::batch_lyric(&events, self.config.max_sung_events) else { return };
+        let lines = events::batch_lines(&events, BATCH_LINES_MAX);
         let id = self.fresh_id("song");
         self.last_song = Some(Instant::now());
         match self.perform(&id, &lyric, mood, None, (!series.is_empty()).then_some(series.as_slice()), "event", true) {
-            Ok(result) => self.answer(json!({"job_id": id, "tool": TOOL, "op": "event", "ok": true, "result": result, "error": null, "elapsed_ms": 0})),
+            Ok(mut result) => {
+                result["lines"] = json!(lines);
+                self.answer(json!({"job_id": id, "tool": TOOL, "op": "event", "ok": true, "result": result, "error": null, "elapsed_ms": 0}));
+            }
             Err(e) => eprintln!("⚠️ [{MODULE}] {e}"),
         }
         self.publish_detail();
