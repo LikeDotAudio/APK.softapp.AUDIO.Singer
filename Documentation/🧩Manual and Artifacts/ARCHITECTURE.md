@@ -1,12 +1,12 @@
 # Architecture — AUDIO.Singer
 
 ```text
- the bus ─ RedFlag, status/state/presence, Read_Error, Log error, selftest, plugin state
+ the bus ─ RedFlag, status/state/presence, error leaves, Log error, Problems, selftest, plugin state
     │                                  readings ─▶ Work::Measured ─▶ trend::Trends
     ▼                                                                    │ trends, values
  run_agent (MQTT thread) ─ events::Watcher ─▶ Work::Happened ─▶ Singer (render thread)
     ▲                                                                    │ waits for the Gap
- shell ─ op:"tell" (window, painted problems)                            ▼
+ shell ─ op:"tell" (window)                            ▼
  page  ─ op:"sing" / "day", command {"set":…}                  compose ─▶ render ─▶ WAV
                                                                          │
       …/singer/incoming/detail (retained: faders, engines, day)  ◀───────┤
@@ -34,5 +34,5 @@ The shell (`OS/core/singer-notice`) looks at the front window every two seconds.
 ## Known limits
 
 - Letter-to-sound is rules plus an exception list (`phoneme.rs`), so an unusual word can be mispronounced. Add it to `exception`.
-- A problem painted inside a softapp's own frame (`APKSoftapp.showProblem`) is not told; only the shell's `OS.showAppProblem` is.
+- The worker hears problems from `System/Problems/#`. A problem that is not reported there is not sung.
 - `value_leaves` in `config.ini` names the measurements. A new instrument family's leaf is added there.

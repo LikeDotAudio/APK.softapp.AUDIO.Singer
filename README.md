@@ -11,7 +11,7 @@
 | Subject | Heard from | Sung like | Fader |
 |---|---|---|---|
 | Connections | `status`, `state`, `presence` leaves under `Device/` going alive ↔ dead (contracts `tokens/state.json`); `incoming/state` of a plugin | "the DMM 34401A lost its connection" | Connections |
-| Errors | red flags with the instrument's words, `Reading/Read_Error`, `System/Log/+/error`, a self-test failing, a problem a shell pane paints | "the DMM 34401A says data out of range" | Errors |
+| Errors | red flags with the instrument's words, the `error_leaves` readings, `System/Log/+/error`, a self-test failing, `System/Problems/#` | "the DMM 34401A says data out of range" | Errors |
 | Values | the leaves `value_leaves` in `config.ini` names as measurements | "the power supply reads 12 point 5 volts" | Values (minutes between; 0 off) |
 | Trends | a straight line that fits a reading's window and moved far enough | "the load is rising to 3 point 2 amps" | Trends (percent; 0 off), Trend span |
 | The window | the OS shell, when a window has been in front six seconds | "the Digital Multimeter window shows reading 1 point 5 V" | Window |
@@ -44,7 +44,7 @@ The worker declares them (`SRC/src/settings.rs`) on the retained `incoming/detai
 | `SRC/src/bin/apk-singer-render.rs` | A song on the command line, no bus |
 | `index.html`, `css/`, `js/` | The page; `js/singer.js` is its logic with no DOM, `js/karaoke.js` the bouncing ball |
 | `Docker/` | The worker's image and compose stack |
-| `../../../OS/core/singer-notice/` (in APK.audio) | The shell's end: plays songs, tells the window and its problems |
+| `../../../OS/core/singer-notice/` (in APK.audio) | The shell's end: plays songs and tells the window |
 
 ## The job
 
@@ -64,6 +64,12 @@ The worker declares them (`SRC/src/settings.rs`) on the retained `incoming/detai
 ```bash
 cargo run --release --manifest-path SRC/Cargo.toml --bin apk-singer-render -- out.wav "the oscilloscope failed" fault choir harmony_voices=3
 ```
+
+## Manual and references
+* [User manual](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/MANUAL.md)
+* [Contracts](Documentation/%F0%9F%A4%9DStandards%20and%20Protocols/CONTRACTS.md)
+* [Character of the code](Documentation/%F0%9F%8F%9BPhilosophy/CHARACTER.md)
+* [Development ideas](Documentation/%F0%9F%92%A1Notes%20and%20Ideas/DEVELOPMENT-IDEAS.md)
 
 <!-- wiki:smoke -->
 **Smoke test** — ✅ PASS 4/4 since 2026-11-12 00:15 EST — [results](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)

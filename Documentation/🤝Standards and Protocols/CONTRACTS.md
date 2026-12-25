@@ -1,0 +1,70 @@
+# Contracts — AUDIO.Singer
+
+## Bus topics (base `APK.audio/System/Protocols/singer/`)
+| Topic | Worker | Retained | Payload |
+|---|---|---|---|
+| `outgoing/job` | subscribes | no (a retained job is ignored) | `sing`, `day` or `tell` job |
+| `outgoing/command` | subscribes | no (a retained command is ignored) | `{"set": {key: value}}` |
+| `incoming/result` | publishes | no | reply envelope |
+| `incoming/detail` | publishes and reads back on start | yes | faders, engines, positions, day, recent, waiting |
+| `incoming/state` | publishes `listening` | yes | plain text |
+
+The loop is `SRC/src/lib.rs:505`. Jobs are parsed at `SRC/src/lib.rs:122`.
+
+## Job
+| Field | Rule |
+|---|---|
+| `job_id` | `A-Z a-z 0-9 - _`, at most 64 (`SRC/src/lib.rs:109`) |
+| `op` | `sing`, `day` or `tell` |
+| `text` | for `sing`, at most `max_text_chars` |
+| `mood` | `info`, `good`, `warning`, `fault` |
+| `notes` | optional `{midi 24-96, beats 0.0625-32}` |
+| `about`, `line` | for `tell`: `connection`, `error`, `value`, `trend` or `window` |
+
+Reply: `{ job_id, tool: "AUDIO.Singer", op, ok, result, error, elapsed_ms }`.
+
+## What the worker listens to
+The bounded families are in `SRC/src/events.rs:116`.
+* `System/Captures/RedFlag/#`
+* `System/Protocols/+/incoming/state` and `+/incoming/selftest_report`
+* `System/Log/+/error` and `System/Problems/#`
+* `System/Protocols/+/Device/+/+/+/Reading/#`, `.../status` and `.../presence`
+* `.../Protocols/chromecast/Media/Stored/#`
+
+A retained message is the baseline and never sings (`SRC/src/events.rs:12`).
+
+## HTTP
+The worker sends the WAV with `PUT http://Storage-Portal/api/files/singer/<job_id>.wav` (`SRC/src/store.rs:20`). The page plays only URLs under `/api/files/singer/` (`js/singer.js:101`).
+
+## Cast
+The worker publishes the file to `chromecast/Media/Upload/<file>`. Then it sends `Cast` to the chosen device with `apkmedia:<file>`.
+
+## Configuration: `SRC/config.ini` `[singer]`
+| Key | Default | Meaning |
+|---|---|---|
+| `raise`, `enabled` | `compose`, `true` | how it is raised |
+| `file_store_origin`, `file_store_path` | `http://Storage-Portal`, `/api/files/singer/` | WAV destination |
+| `put_timeout_s` | 30 | upload time limit |
+| `max_job_bytes`, `max_text_chars`, `max_notes`, `max_song_s` | 262144, 400, 256, 45 | job limits |
+| `lyric_words`, `max_sung_events` | 14, 2 | how much one song says |
+| `state_leaves`, `connection_skip` | see file | what counts as a connection; neighbourhood protocols to skip |
+| `value_leaves`, `error_leaves` | see file | measurement and error leaves |
+| `trend_min_samples`, `trend_min_fit`, `settle_s` | 6, 0.6, 120 | trend detection |
+
+A test fails if a key is read by nothing (`SRC/src/lib.rs:610`).
+
+## Faders
+There are 28 faders in `SRC/src/settings.rs:30`. The page knows none by name; it draws what `incoming/detail` declares. A change out of range is clamped. An unknown name is refused.
+Further settings are `harmony_engine`, `speaker` (`<category>/<device>`), `desktop`, `enabled` and `karaoke`.
+
+## Command line
+`apk-singer-render <out.wav> "<words>" [mood] [engine] [key=value ...]` (`SRC/src/bin/apk-singer-render.rs:6`).
+
+## Ports and telemetry
+The container publishes no port. The runner telemetry is on loopback port 8242 (`SRC/agent.toml:14`) and serves `/status` and `/telemetry`. `APK_TELEMETRY_PORT` overrides it.
+
+## Container and environment
+`Docker/docker-compose.yml` names `Worker-SINGER`, project `workers`. It reads `APK_POD`, `MQTT_HOST`, `MQTT_PORT`, `APK_MQTT_USERNAME`, `APK_MQTT_PASSWORD`, `APK_NODE` and `APK_IMAGE_REV` (`Docker/docker-compose.yml:41`).
+
+## Page
+The page calls `describe()` with its inputs, outputs, controls and problems (`js/app.js:252`). It sends at most one change every 120 ms (`js/singer.js:19`) and waits 30 s for an answer (`js/singer.js:17`).
