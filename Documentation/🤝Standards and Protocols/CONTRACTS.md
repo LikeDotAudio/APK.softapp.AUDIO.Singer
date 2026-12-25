@@ -68,3 +68,34 @@ The container publishes no port. The runner telemetry is on loopback port 8242 (
 
 ## Page
 The page calls `describe()` with its inputs, outputs, controls and problems (`js/app.js:252`). It sends at most one change every 120 ms (`js/singer.js:19`) and waits 30 s for an answer (`js/singer.js:17`).
+
+## Cast media topics (under `APK.audio/System/Protocols/chromecast`)
+| Topic | Direction | Retained | Payload | Kept at |
+|---|---|---|---|---|
+| `Media/Upload/<job_id>.wav` | worker publishes | no | the WAV bytes | `SRC/src/lib.rs:313` |
+| `Media/Stored/<name>` | worker subscribes (`Media/Stored/#`) | | the file is stored | `SRC/src/lib.rs:557`, `:572` |
+| `Device/<speaker>/Control/Cast` | worker publishes | no | `apkmedia:<file>` | `SRC/src/lib.rs:319` |
+| `Device/+/+/name` | page subscribes | | the speakers to offer | `js/app.js:242` |
+
+## Result and detail documents
+`result`: `filename`, `url`, `lyric`, `mood`, `source`, `seconds`, `sample_rate`, `engine`, `score`, `desktop`, `karaoke`, `speaker`, `render_ms`, `at` (`SRC/src/lib.rs:283-300`).
+
+`score`: `key`, `tempo`, `beats`, `notes[{midi, start, beats, word, text, word_start}]`, `chords[{start, beats, degree}]` (`SRC/src/lib.rs:200`).
+
+`incoming/detail`: `tool`, `faders`, `engines[{id, label, help}]`, `positions`, `day`, `recent`, `waiting` (`SRC/src/lib.rs:224`).
+
+## Components that the OS shell loads by URL
+The shell loads these plain scripts from `/APK:Softapps/AUDIO/AUDIO.Singer/js/` (`OS/core/singer-notice/singer-notice.js:28-31` in the OS repository).
+
+| File | Global | Functions | Kept at |
+|---|---|---|---|
+| `js/karaoke.js` | `APKKaraoke` | `timeline`, `ballAt`, `mount(host, audio, score)` | `js/karaoke.js:136` |
+| `js/overlay.js` | `APKSingerOverlay` | `mount(host, {audio, song, karaoke, onMute, onClose})`, `moreText`, `linesToShow` | `js/overlay.js:133` |
+
+`js/singer.js` is an ES module: `topics`, `singJob`, `dayJob`, `parseTune`, `readResult`, `songUrl`, `speakerOf`, `rollOf`, `Sender`, `SingerClient` and others (`js/singer.js:16-155`).
+
+## Manifest
+`display.json`: `id` `Singer`, `kind` `web`, `entry` `index.html`, `requires` worker `singer` and service `broker`.
+
+## Log lines and problem records (shared runner)
+The worker also sends `APK.audio/System/Log/singer/{level}` and retained `APK.audio/System/Problems/singer/{key}` through `apk-plugin-runner`.
