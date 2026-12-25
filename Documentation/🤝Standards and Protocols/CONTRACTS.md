@@ -78,7 +78,7 @@ The page calls `describe()` with its inputs, outputs, controls and problems (`js
 | `Device/+/+/name` | page subscribes | | the speakers to offer | `js/app.js:242` |
 
 ## Result and detail documents
-`result`: `filename`, `url`, `lyric`, `mood`, `source`, `seconds`, `sample_rate`, `engine`, `score`, `desktop`, `karaoke`, `speaker`, `render_ms`, `at` (`SRC/src/lib.rs:283-300`).
+`result`: `filename`, `url`, `lyric`, `mood`, `source`, `seconds`, `sample_rate`, `engine`, `score`, `desktop`, `karaoke`, `speaker`, `render_ms`, `at` (`SRC/src/lib.rs:292`).
 
 `score`: `key`, `tempo`, `beats`, `notes[{midi, start, beats, word, text, word_start}]`, `chords[{start, beats, degree}]` (`SRC/src/lib.rs:200`).
 
@@ -99,6 +99,31 @@ The shell loads these plain scripts from `/APK:Softapps/AUDIO/AUDIO.Singer/js/` 
 
 ## Log lines and problem records (shared runner)
 The worker also sends `APK.audio/System/Log/singer/{level}` and retained `APK.audio/System/Problems/singer/{key}` through `apk-plugin-runner`.
+
+## Document shapes and values
+* `tell` job: `{ job_id, op: "tell", about, line, mood?, subject? }`; its result is `{ queued, waiting }` (`SRC/src/lib.rs:138`, `:343`). `sing` also takes `speaker: true`. A note `beats` defaults to 1 (`SRC/src/lib.rs:186`).
+* A song the worker starts by itself answers with `op` `event` (result adds `lines`, at most 50) or `day` (`SRC/src/lib.rs:436`).
+* `incoming/detail` also holds `at`; `faders[]` is `{ key, label, group, min, max, step, default, unit, help }` (`SRC/src/settings.rs:174`); `day` is `{ faults, warnings, recoveries, worst, trends }` (`SRC/src/events.rs:488`); `recent[]` is `{ lyric, mood, source, url, at, seconds }`, at most 12 (`SRC/src/lib.rs:299`).
+* Fader keys: `voice_level pitch vibrato breath size tempo leap harmony_level harmony_voices harmony_spread chord_level chord_rich chord_pace bg_level bg_motion bg_bright master reverb gap_s severity trend_window_min day_every_h about_connections about_errors values_every_min trend_pct about_window intro` (`SRC/src/settings.rs:30`).
+* Engine ids: `choir thirds barbershop open jazz drone` (`SRC/src/harmony.rs:20`). `speaker` parts are letters, digits, `_ - .` (`SRC/src/settings.rs:167`).
+* Red flag input: `{ id, device, kind, why, closed, status }`; `kind` is `slow`, `refused`, `timeout`, `failed` (`SRC/src/events.rs:295`). Problem input: `{ code, subject }`, an empty payload clears it (`:336`). Log input: text, or JSON with `message`, `msg`, `text` or `error`, `subject` and `code` (`:426`). Self-test input: `{ verdict: "pass"|"fail" }` (`:406`). Reading and state payloads are a bare value or `{ value }` (`:208`).
+* Exact subscriptions for state leaves use one to three levels below `Device` (`SRC/src/events.rs:131`).
+* Broker session: client id `apk-worker-singer-<pid>`, keep alive 30 s, packet limit 16 MiB, QoS 1 (`SRC/src/lib.rs:517`).
+* Stored file: WAV, 32000 Hz, stereo, 16-bit PCM (`SRC/src/render.rs:18`, `:586`).
+
+## Page to shell
+* Job ids from the page are `sg-<base36 time>-<base36 random>` (`js/singer.js:37`). The tune box takes `note:beats` tokens (`js/singer.js:81`).
+* "Sing the window" calls `window.parent.OS.singerNotice.tellWindow({ force: true })` (`js/app.js:219`).
+* The page loads `/FrontEnd/shared/apk-bus.js` (`index.html:64`) and uses `window.APKBus` and `window.APKSoftapp`.
+* The overlay reads `song.lines`, `song.lyric`, `song.score` and `song.karaoke` (`js/overlay.js:49`).
+
+## Build
+The image build context is the APK.audio root. It copies the shared contracts and the plugin runner, takes `ARG TOOL` and `ARG SDK`, and runs `apk-worker-singer` as user 10001. The health check is `apk-plugin-health` (`Docker/Dockerfile`, `Docker/docker-compose.yml`). Cargo uses `LikeDotAudio/APK.plugin.SDK` tag `sdk-v2.5` (`SRC/Cargo.toml`). `npm test` runs `test/*.test.mjs`; `npm run test:worker` runs `cargo test`.
+
+## Audit coverage
+Read: `SRC/src/lib.rs`, `settings.rs`, `store.rs`, `bin/*.rs`, `events.rs` (to the start of `batch_lyric`; comment lines omitted), `config.ini`, `agent.toml`, `Cargo.toml`, `Docker/*`, `display.json`, `index.html`, `package.json`, `.gitignore`, `js/app.js`, `js/singer.js`.
+Searched only, not read line by line: `SRC/src/compose.rs`, `render.rs`, `harmony.rs`, `phoneme.rs`, `trend.rs`, `self_test.rs`, the end of `events.rs`, `js/overlay.js`, `js/karaoke.js`, `test/singer.test.mjs`.
+Not read: `README.md`, `css/singer.css`, `SRC/Cargo.lock`. `vendor/` is vendored code.
 
 ## Names in the source that are not contracts
 
