@@ -99,3 +99,17 @@ The shell loads these plain scripts from `/APK:Softapps/AUDIO/AUDIO.Singer/js/` 
 
 ## Log lines and problem records (shared runner)
 The worker also sends `APK.audio/System/Log/singer/{level}` and retained `APK.audio/System/Problems/singer/{key}` through `apk-plugin-runner`.
+
+## Names in the source that are not contracts
+
+The source holds these names. Each one is not a contract, for the reason given.
+
+| Name | File and line | Why |
+|---|---|---|
+| `APK.audio/System/Captures/RedFlag/visa-DMM-34401A-DevttyUSB0` | `SRC/src/events.rs:586` | test value in unit test code: instance of pattern `APK.audio/System/Captures/RedFlag/<device>` |
+| `APK.audio/System/Protocols/visa/Device/DMM/34401A/DevttyUSB0/Reading/Read_Error` | `SRC/src/events.rs:590` | test value in unit test code: instance of pattern `APK.audio/System/Protocols/visa/Device/…/Reading/<command>` |
+| `APK.audio/System/Problems/visa/timeout-1a2b3c4d` | `SRC/src/events.rs:781` | test value in unit test code: instance of pattern `APK.audio/System/Problems/<source>/<key>` |
+| `APK.audio/System/Problems/os-shell/fetch_failed` | `SRC/src/events.rs:786` | test value in unit test code: instance of pattern `APK.audio/System/Problems/<source>/<key>` |
+| `APK.audio/System/Protocols/visa/Device/DMM/34401A/Dev0/Reading/MEASure_Voltage_DC` | `SRC/src/events.rs:843` | test value in unit test code: instance of pattern `APK.audio/System/Protocols/visa/Device/…/Reading/<command>` |
+| `APK.audio/System/Protocols/visa/Device/DMM/34401A/Dev0/Reading/Get_Voltage_Range` | `SRC/src/events.rs:849` | test value: a `Get_` reading that the unit test expects the singer to ignore |
+| `APK.audio/something/else` | `SRC/src/events.rs:864` | test value: a made-up topic that the unit test expects the singer to ignore |
