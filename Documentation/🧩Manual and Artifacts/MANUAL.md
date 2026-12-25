@@ -58,6 +58,6 @@ The faders are in groups: Voice, Melody, Harmony, Chords, Background, Output, Si
 
 ## Limits
 * One song is at most 45 seconds. A job text is at most 400 characters and 256 notes.
-* Songs on the file store are removed after 24 hours.
+* The file store removes songs after 24 hours.
 * The voice is a formant synthesizer. It sounds like a machine.
 * The worker asks no instrument anything.
